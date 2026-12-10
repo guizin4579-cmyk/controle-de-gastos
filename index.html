@@ -8,8 +8,8 @@
 <meta name="apple-mobile-web-app-title" content="Gastos">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#000000">
-<link rel="apple-touch-icon" href="icon.png">
-<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="data:,">
+<link rel="icon" type="image/png" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@200;300;400;500&display=swap" rel="stylesheet">
@@ -925,6 +925,20 @@ button:disabled{opacity:.4;cursor:default}
   };
   load();document.body.setAttribute('data-view','inicio');setTipo('gasto');render();
   setInterval(renderTop,60000);
+})();
+</script>
+<script>
+(function(){
+  function draw(){
+    try{
+      var c=document.createElement('canvas');c.width=c.height=180;var g=c.getContext('2d');
+      g.fillStyle='#000';g.fillRect(0,0,180,180);
+      g.fillStyle='#fff';g.font='300 62px Jost,Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('GWM',90,95);
+      var u=c.toDataURL('image/png');
+      document.querySelectorAll('link[rel=icon],link[rel=apple-touch-icon]').forEach(function(l){l.href=u});
+    }catch(e){}
+  }
+  if(document.fonts&&document.fonts.load){document.fonts.load('300 62px Jost','GWM').then(draw,draw)}else{draw()}
 })();
 </script>
 </body>
