@@ -664,6 +664,7 @@ button:disabled{opacity:.4;cursor:default}
     while((m=re.exec(n))){parts.push(o.slice(last,m.index));last=m.index+m[0].length}
     parts.push(o.slice(last));
     for(var pi=0;pi<parts.length-1;pi++){if(/\bquanto\s*$/.test(norm(parts[pi]))){parts[pi]=parts[pi]+' e '+parts[pi+1];parts.splice(pi+1,1);pi--}}
+    for(var qi=0;qi<parts.length-1;qi++){if(/\b(?:notas?|moedas?|cedulas?)\s+de\s+\S+\s*$/.test(norm(parts[qi]))&&/^\s*(?:\S+\s+)?(?:notas?|moedas?|cedulas?)\b/.test(norm(parts[qi+1]))){parts[qi]=parts[qi]+' e '+parts[qi+1];parts.splice(qi+1,1);qi--}}
     return parts.map(function(x){return x.trim()}).filter(Boolean);
   }
   function panorama(){
@@ -720,8 +721,18 @@ button:disabled{opacity:.4;cursor:default}
       return {msg:'pagamento a '+x.nome+' ('+fm(x.valor)+')',undo:function(){x.pago=false;delete x.pagoEm;return del('lanc',g)}}});
   }
   function interpretar(txt){
-    var o=String(txt||'').trim(),t=norm(o);
+    var o=String(txt||'').trim(),t=norm(o),cash=false;
     if(!t)return null;
+    if(t.length===o.length){
+      var dre=/(\b[\d.,]+|\b[a-z]+(?: e [a-z]+)?)?\s*\b(?:notas?|moedas?|cedulas?)\s+de\s+([\d.,]+|[a-z]+(?: e [a-z]+)?)/g,dm0,dsegs=[],dn=t;
+      while((dm0=dre.exec(dn))){
+        var cs=(dm0[1]||'').trim(),cn=!cs||cs==='um'||cs==='uma'?1:numSeg(cs),dv=numSeg(dm0[2]);
+        if(!isFinite(cn)||!isFinite(dv)||!(cn>0)||!(dv>0))continue;
+        var dl=dsegs[dsegs.length-1],de=dm0.index+dm0[0].length;
+        if(dl&&/^\s*(?:e|,)?\s*$/.test(dn.slice(dl.e,dm0.index))){dl.e=de;dl.v+=cn*dv}else dsegs.push({s:dm0.index,e:de,v:cn*dv});
+      }
+      if(dsegs.length){var dout='',dlast=0;dsegs.forEach(function(g){dout+=o.slice(dlast,g.s)+' '+(Math.round(g.v*100)/100)+' ';dlast=g.e});cash=true;o=(dout+o.slice(dlast)).replace(/\s+/g,' ').trim();t=norm(o)}
+    }
     if(/\b(desfaz|desfazer|desfaca|apaga o ultimo|apagar o ultimo|cancela o ultimo|cancelar o ultimo)\b/.test(t))return {k:'desfazer'};
     if((/\b(quanto|qual)\b/.test(t)&&/\b(posso|tenho|devo|devendo|gastar|saldo|falta|receber)\b/.test(t))||/\bresumo\b/.test(t))return {k:'consulta'};
     if(/\b(lembrete|lembrar|lembra|lembre|agendar|agenda|compromisso|marcar)\b/.test(t)){
@@ -751,7 +762,8 @@ button:disabled{opacity:.4;cursor:default}
       return {k:'dev',nome:nn?cap(nn):'Devedor',valor:v};
     }
     if(/\bviagem\b/.test(t))return {k:'viagem',nome:limpa(o,'Viagem'),valor:v};
-    if(/\b(saquei|saque|dinheiro vivo|em especie|em maos)\b/.test(t)&&!/\b(gastei|paguei|comprei)\b/.test(t)){
+    if((cash||/\b(saquei|saque|dinheiro vivo|especie|em maos|na carteira|na mao)\b/.test(t))&&!/\b(gastei|paguei|comprei)\b/.test(t)){
+      if(/\b(tenho|to com|estou com|fiquei com)\b/.test(t)&&!/\b(saquei|saque|recebi|ganhei|entrou|saiu|tirei|dei|perdi)\b/.test(t))return {k:'espset',valor:v};
       var sg=/\b(saiu|tirei|dei|perdi)\b/.test(t)?-1:1;
       return {k:'esp',valor:v*sg,desc:limpa(o,sg>0?'Entrou dinheiro':'Saiu dinheiro')};
     }
@@ -764,6 +776,9 @@ button:disabled{opacity:.4;cursor:default}
     function A(col,data,msg){return add(col,data).then(function(id){return {msg:msg,undo:function(){return del(col,id)}}})}
     if(r.k==='agenda')return A('agenda',{titulo:r.titulo,data:r.data,hora:r.hora},'lembrete “'+r.titulo+'” para '+(r.data===hoje?'hoje':dShort(r.data))+(r.hora?' às '+r.hora:''));
     if(r.k==='gasto'||r.k==='ganho'){S.month=hoje.slice(0,7);return A('lanc',{tipo:r.k,valor:r.valor,desc:r.desc,cat:r.k==='ganho'?'Entrada':r.cat,data:hoje,origem:'voz'},(r.k==='ganho'?'ganho de ':'gasto de ')+fm(r.valor)+(r.k==='gasto'?' em '+r.cat:''))}
+    if(r.k==='espset'){var df=Math.round((r.valor-espTotal())*100)/100;
+      if(df===0)return Promise.resolve({msg:'espécie confere: '+fm(r.valor),undo:function(){return Promise.resolve()}});
+      return A('esp',{v:df,desc:'Ajuste: tenho '+fm(r.valor)+' em espécie',data:hoje},'espécie agora em '+fm(r.valor)+' ('+(df>0?'+ ':'− ')+fm(Math.abs(df))+')')}
     if(r.k==='esp')return A('esp',{v:r.valor,desc:r.desc,data:hoje},'espécie '+(r.valor>0?'+ ':'− ')+fm(Math.abs(r.valor)));
     if(r.k==='viagem')return A('viagem',{nome:r.nome,v:r.valor,data:hoje},'viagem '+fm(r.valor));
     if(r.k==='dev')return A('dev',{nome:r.nome,valor:r.valor,venc:'',pago:false},'devedor '+r.nome+' ('+fm(r.valor)+')');
