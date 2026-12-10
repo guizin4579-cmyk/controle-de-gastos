@@ -664,7 +664,7 @@ button:disabled{opacity:.4;cursor:default}
     while((m=re.exec(n))){parts.push(o.slice(last,m.index));last=m.index+m[0].length}
     parts.push(o.slice(last));
     for(var pi=0;pi<parts.length-1;pi++){if(/\bquanto\s*$/.test(norm(parts[pi]))){parts[pi]=parts[pi]+' e '+parts[pi+1];parts.splice(pi+1,1);pi--}}
-    for(var qi=0;qi<parts.length-1;qi++){if(/\b(?:notas?|moedas?|cedulas?)\s+de\s+\S+\s*$/.test(norm(parts[qi]))&&/^\s*(?:\S+\s+)?(?:notas?|moedas?|cedulas?)\b/.test(norm(parts[qi+1]))){parts[qi]=parts[qi]+' e '+parts[qi+1];parts.splice(qi+1,1);qi--}}
+    for(var qi=0;qi<parts.length-1;qi++){if(/\b(?:notas?|moedas?|cedulas?)\s+de\s+(?:r\$\s*)?\S+(?:\s+(?:reais|real))?\s*$/.test(norm(parts[qi]))&&/^\s*(?:\S+\s+)?(?:notas?|moedas?|cedulas?)\b/.test(norm(parts[qi+1]))){parts[qi]=parts[qi]+' e '+parts[qi+1];parts.splice(qi+1,1);qi--}}
     return parts.map(function(x){return x.trim()}).filter(Boolean);
   }
   function panorama(){
@@ -724,7 +724,7 @@ button:disabled{opacity:.4;cursor:default}
     var o=String(txt||'').trim(),t=norm(o),cash=false;
     if(!t)return null;
     if(t.length===o.length){
-      var dre=/(\b[\d.,]+|\b[a-z]+(?: e [a-z]+)?)?\s*\b(?:notas?|moedas?|cedulas?)\s+de\s+([\d.,]+|[a-z]+(?: e [a-z]+)?)/g,dm0,dsegs=[],dn=t;
+      var dre=/(\b[\d.,]+|\b[a-z]+(?: e [a-z]+)?)?\s*\b(?:notas?|moedas?|cedulas?)\s+de\s+(?:r\$\s*)?([\d.,]+|[a-z]+(?: e [a-z]+)?)(?:\s+(?:reais|real))?/g,dm0,dsegs=[],dn=t;
       while((dm0=dre.exec(dn))){
         var cs=(dm0[1]||'').trim(),cn=!cs||cs==='um'||cs==='uma'?1:numSeg(cs),dv=numSeg(dm0[2]);
         if(!isFinite(cn)||!isFinite(dv)||!(cn>0)||!(dv>0))continue;
