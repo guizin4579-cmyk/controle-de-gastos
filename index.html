@@ -860,7 +860,143 @@ button:disabled{opacity:.4;cursor:default}
     var res=money?fm(tot):fmN(tot);
     return shown+' = '+res;
   }
+
+  /* ---------- mini Claude (IA) ---------- */
+  var IA_URL='https://controle-gastos-ia-mzat.onrender.com',iaOff=false,notaIA='';
+  var CATS_IA=['Aluguel','Lanches','Cartão 1','Cartão 2','Cartão 3','Cartão 4','Cartão 5','Gasto com casa','Gastos comigo'];
+  var DIAS_IA=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
+  var CAMPOS_IA={lanc:['valor','desc','cat','data','tipo'],esp:['v','desc','data'],viagem:['nome','v','data'],dev:['nome','valor','venc','pago'],divida:['nome','valor','venc','pago'],agenda:['titulo','data','hora'],troca:['nome','valor','tipo','data']};
+  var r2=function(n){return Math.round((Number(n)||0)*100)/100};
+  var cl=function(s,n){return String(s==null?'':s).slice(0,n||60)};
+  var okData=function(s){return typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(new Date(s+'T12:00:00'))};
+  function estadoIA(){
+    var d=new Date(),p=panorama(),md=monthData(),pc={};
+    md.lanc.forEach(function(l){if(l.tipo==='gasto')pc[l.cat]=r2((pc[l.cat]||0)+l.valor)});
+    var ag=S.agenda.slice().sort(function(a,b){return (a.data+(a.hora||'')).localeCompare(b.data+(b.hora||''))}).filter(function(x){return x.data>=today()}).slice(0,15);
+    return {hoje:today(),dia_da_semana:DIAS_IA[d.getDay()],mes:S.month,
+      posso_gastar:r2(p.disp),saldo_registrado:r2(p.saldo),especie_total:r2(p.esp),devo_total:r2(p.devo),a_receber_total:r2(p.receber),
+      mes_entradas:r2(md.ent),mes_gastos:r2(md.sai),gastos_do_mes_por_categoria:pc,orcamento_viagem:r2(S.orc),
+      lanc:S.lanc.slice(-40).map(function(x){return {id:x.id,tipo:x.tipo,valor:x.valor,desc:cl(x.desc),cat:x.cat,data:x.data}}),
+      dividas_abertas:S.divida.filter(function(x){return !x.pago}).slice(0,20).map(function(x){return {id:x.id,nome:cl(x.nome),valor:x.valor,venc:x.venc||''}}),
+      devedores_abertos:S.dev.filter(function(x){return !x.pago}).slice(0,20).map(function(x){return {id:x.id,nome:cl(x.nome),valor:x.valor}}),
+      agenda:ag.map(function(x){return {id:x.id,titulo:cl(x.titulo),data:x.data,hora:x.hora||''}}),
+      esp:S.esp.slice(-8).map(function(x){return {id:x.id,v:x.v,desc:cl(x.desc),data:x.data}}),
+      viagem:S.viagem.slice(-10).map(function(x){return {id:x.id,nome:cl(x.nome),v:x.v,data:x.data}})};
+  }
+  function chamarIA(texto){
+    var ctl=new AbortController(),to=setTimeout(function(){ctl.abort()},65000);
+    return fetch(IA_URL+'/ia',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({texto:texto,estado:estadoIA()})})
+      .then(function(r){return r.json().catch(function(){return {}}).then(function(j){
+        if(!r.ok){var e=new Error(j.erro||('http '+r.status));e.code=j.erro||'';e.status=r.status;throw e}
+        return j})})
+      .then(function(j){clearTimeout(to);return j},function(e){clearTimeout(to);throw e});
+  }
+  function achar(col,id){return (S[col]||[]).filter(function(x){return x.id===id})[0]}
+  function nomeItem(col,x){return cl(x.desc||x.titulo||x.nome||'item',40)+' ('+fm(x.valor!=null?x.valor:(x.v!=null?x.v:0))+')'}
+  function aplicarIA1(a){
+    var hoje=today();
+    function A(col,data,msg){return add(col,data).then(function(id){return {msg:msg,undo:function(){return del(col,id)}}})}
+    function recusa(m){return Promise.reject(new Error(m))}
+    var v=Number(a.valor);
+    switch(a.tipo){
+      case 'gasto':case 'ganho':{
+        if(!(v>0))return recusa('valor inválido');
+        var dt=okData(a.data)?a.data:hoje,g=a.tipo==='gasto';
+        var cat=g?(CATS_IA.indexOf(a.categoria)>-1?a.categoria:'Gastos comigo'):'Entrada';
+        S.month=dt.slice(0,7);
+        return A('lanc',{tipo:a.tipo,valor:r2(v),desc:cl(a.descricao||cat,80),cat:cat,data:dt,origem:'ia'},(g?'gasto de ':'ganho de ')+fm(v)+(g?' em '+cat:''));
+      }
+      case 'agenda':{
+        if(!a.titulo||!okData(a.data))return recusa('lembrete incompleto');
+        var hh=/^\d{1,2}:\d{2}$/.test(a.hora||'')?a.hora:'';
+        return A('agenda',{titulo:cl(a.titulo,80),data:a.data,hora:hh},'lembrete “'+cl(a.titulo,40)+'” para '+(a.data===hoje?'hoje':dShort(a.data))+(hh?' às '+hh:''));
+      }
+      case 'divida':
+        if(!(v>0)||!a.nome)return recusa('dívida incompleta');
+        return A('divida',{nome:cl(a.nome,60),valor:r2(v),venc:okData(a.venc)?a.venc:'',pago:false},'dívida de '+fm(v)+' com '+cl(a.nome,30));
+      case 'devedor':
+        if(!(v>0)||!a.nome)return recusa('devedor incompleto');
+        return A('dev',{nome:cl(a.nome,60),valor:r2(v),venc:'',pago:false},'devedor '+cl(a.nome,30)+' ('+fm(v)+')');
+      case 'especie_ajustar':{
+        var tt=Number(a.total);if(!(tt>=0)||!isFinite(tt))return recusa('total inválido');
+        var df=r2(tt-espTotal());
+        if(df===0)return Promise.resolve({msg:'espécie confere: '+fm(tt),undo:function(){return Promise.resolve()}});
+        return A('esp',{v:df,desc:'Ajuste: tenho '+fm(tt)+' em espécie',data:hoje},'espécie agora em '+fm(tt)+' ('+(df>0?'+ ':'− ')+fm(Math.abs(df))+')');
+      }
+      case 'especie_somar':
+        if(!(Math.abs(v)>0))return recusa('valor inválido');
+        return A('esp',{v:r2(v),desc:cl(a.descricao||(v>0?'Entrou dinheiro':'Saiu dinheiro'),80),data:hoje},'espécie '+(v>0?'+ ':'− ')+fm(Math.abs(v)));
+      case 'viagem':
+        if(!(v>0))return recusa('valor inválido');
+        return A('viagem',{nome:cl(a.nome||a.descricao||'Viagem',60),v:r2(v),data:hoje},'viagem '+fm(v));
+      case 'troca':{
+        var ST=['Pix → Espécie','Espécie → Pix','Estorno'];
+        if(!(v>0)||ST.indexOf(a.subtipo)<0)return recusa('troca inválida');
+        return A('troca',{tipo:a.subtipo,nome:cl(a.nome||a.subtipo,60),valor:r2(v),data:hoje},a.subtipo.toLowerCase()+' '+fm(v));
+      }
+      case 'quitar_divida':{var q=achar('divida',a.id);if(!q||q.pago)return recusa('dívida não encontrada');return quitar(a.id).then(function(r){if(!r)throw new Error('já paga');return r})}
+      case 'receber_devedor':{var q2=achar('dev',a.id);if(!q2||q2.pago)return recusa('devedor não encontrado');return receber(a.id).then(function(r){if(!r)throw new Error('já pago');return r})}
+      case 'apagar':{
+        if(!CAMPOS_IA[a.colecao])return recusa('coleção inválida');
+        var x=achar(a.colecao,a.id);if(!x)return recusa('item não encontrado');
+        var copia=JSON.parse(JSON.stringify(x)),col=a.colecao,nm=nomeItem(col,x);
+        return del(col,a.id).then(function(){var novo=null;return {msg:'apaguei '+nm,undo:function(){var c=JSON.parse(JSON.stringify(copia));delete c.id;return add(col,c)}}});
+      }
+      case 'editar':{
+        if(!CAMPOS_IA[a.colecao]||!a.campos)return recusa('edição inválida');
+        var y=achar(a.colecao,a.id);if(!y)return recusa('item não encontrado');
+        var col2=a.colecao,permit=CAMPOS_IA[col2],nv={},old={},campos=a.campos;
+        if((col2==='viagem'||col2==='esp')&&campos.valor!=null&&campos.v==null)campos={v:campos.valor};
+        var mud=0;
+        Object.keys(campos).forEach(function(k){
+          if(permit.indexOf(k)<0)return;var val=campos[k];
+          if(k==='valor'||k==='v'){val=Number(val);if(!isFinite(val)||(k==='valor'&&!(val>0)))return;val=r2(val)}
+          else if(k==='data'||k==='venc'){if(!okData(val)&&!(k==='venc'&&val===''))return}
+          else if(k==='pago'){val=!!val}
+          else if(k==='tipo'){if(col2==='lanc'){if(val!=='gasto'&&val!=='ganho')return}else if(['Pix → Espécie','Espécie → Pix','Estorno'].indexOf(val)<0)return}
+          else if(k==='cat'){if(CATS_IA.indexOf(val)<0&&val!=='Entrada')return}
+          else if(k==='hora'){if(val!==''&&!/^\d{1,2}:\d{2}$/.test(val))return}
+          else val=cl(val,80);
+          if(y[k]===val)return;
+          old[k]=y[k]===undefined?'':y[k];nv[k]=val;mud++;
+        });
+        if(!mud)return recusa('nada para mudar');
+        return upd(col2,a.id,nv).then(function(){return {msg:'editei '+nomeItem(col2,y),undo:function(){return upd(col2,a.id,old)}}});
+      }
+      case 'orcamento_viagem':{
+        if(!(v>=0))return recusa('valor inválido');
+        var ant=S.orc;S.orc=r2(v);window.__save();render();
+        return Promise.resolve({msg:'orçamento da viagem em '+fm(v),undo:function(){S.orc=ant;window.__save();render();return Promise.resolve()}});
+      }
+    }
+    return recusa('ação desconhecida');
+  }
+  function aplicarIA(r){
+    var acoes=Array.isArray(r.acoes)?r.acoes:[],res=[],falhas=[],chain=Promise.resolve();
+    acoes.forEach(function(a){chain=chain.then(function(){return aplicarIA1(a).then(function(x){if(x)res.push(x)},function(e){falhas.push(a.tipo+': '+((e&&e.message)||'erro'))})})});
+    return chain.then(function(){
+      if(res.length)lastAdds=res;
+      var t='';
+      if(res.length)t='Feito: '+res.map(function(a){return a.msg}).join('; ')+'. ';
+      if(falhas.length)t+='Não consegui: '+falhas.join('; ')+'. ';
+      if(!res.length&&!falhas.length)t+=r.resposta||'';
+      toast((t||r.resposta||'Ok.').trim(),res.length>0,14000);
+    });
+  }
   function processar(txt){
+    var cw=calcular(txt);if(cw){toast(cw,false,15000);return}
+    if(!IA_URL||iaOff||/\b(desfaz|desfazer|desfaca)\b/.test(norm(txt)))return processarLocal(txt);
+    toast('Pensando…',false,70000);
+    chamarIA(txt).then(aplicarIA).catch(function(e){
+      var c=e&&e.code;
+      if(c==='sem_chave'){iaOff=true;notaIA='A IA ainda não está ligada (falta a chave); usei o modo simples.'}
+      else if(e&&e.status===429)notaIA='Limite da IA atingido por agora; usei o modo simples.';
+      else notaIA='Não consegui falar com a IA; usei o modo simples.';
+      processarLocal(txt);
+    });
+  }
+  try{if(IA_URL)fetch(IA_URL+'/ping').catch(function(){})}catch(e){}
+  function processarLocal(txt){
     var cw=calcular(txt);if(cw){toast(cw,false,15000);return}
     var prev='',res=[],outros=[],nao=[],chain=Promise.resolve();
     dividir(txt).forEach(function(sg){chain=chain.then(function(){
@@ -879,7 +1015,8 @@ button:disabled{opacity:.4;cursor:default}
       var t=res.length?'Registrei '+(res.length>1?res.length+' itens: ':'')+res.map(function(a){return a.msg}).join('; ')+'. ':'';
       t+=outros.join(' ');
       if(nao.length)t+=' Não entendi: “'+nao.join('”, “')+'”. Tente: “gastei 30 no lanche”.';
-      toast(t.trim()||'Não entendi. Tente: “gastei 30 no lanche”.',res.length>0,12000);
+      var n0=notaIA?notaIA+' ':'';notaIA='';
+      toast(n0+(t.trim()||'Não entendi. Tente: “gastei 30 no lanche”.'),res.length>0,12000);
     });
   }
 
