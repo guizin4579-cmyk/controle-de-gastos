@@ -659,10 +659,11 @@ button:disabled{opacity:.4;cursor:default}
   }
   function dividir(o){
     var n=norm(o);if(n.length!==o.length)return [o];
-    var re=/(?:[.;]\s+|\s+(?:e tambem|tambem|alem disso|depois disso|e depois|depois)\s+|\s+e\s+(?=(?:gastei|paguei|comprei|recebi|ganhei|lembrete|lembre|me lembre|lembra|troquei|saquei|estorno|devo|vendi|quitei|desfaz|apaga|quanto|r\$|\d)))/g;
+    var re=/(?:[.;]\s+|\s+(?:e tambem|tambem|alem disso|depois disso|e depois|depois)\s+|\s+e\s+(?=(?:calcula|calcule|some|soma|gastei|paguei|comprei|recebi|ganhei|lembrete|lembre|me lembre|lembra|troquei|saquei|estorno|devo|vendi|quitei|desfaz|apaga|quanto|r\$|\d)))/g;
     var parts=[],last=0,m;
     while((m=re.exec(n))){parts.push(o.slice(last,m.index));last=m.index+m[0].length}
     parts.push(o.slice(last));
+    for(var pi=0;pi<parts.length-1;pi++){if(/\bquanto\s*$/.test(norm(parts[pi]))){parts[pi]=parts[pi]+' e '+parts[pi+1];parts.splice(pi+1,1);pi--}}
     return parts.map(function(x){return x.trim()}).filter(Boolean);
   }
   function panorama(){
@@ -776,9 +777,79 @@ button:disabled{opacity:.4;cursor:default}
     var p=Promise.resolve();l.slice().reverse().forEach(function(a){p=p.then(function(){return a.undo()})});
     return p.then(function(){return true});
   }
+
+  function fmN(v){v=Math.round(v*100)/100;return v.toLocaleString('pt-BR',{maximumFractionDigits:2})}
+  function numSeg(s){
+    s=s.replace(/\b(reais|real|conto|contos|pila|pilas)\b/g,' ').replace(/\s+/g,' ').trim();
+    if(!s)return NaN;
+    if(/^\d[\d.,]*(\s+mil)?$/.test(s))return findValor(s);
+    var w=s.split(' ');
+    for(var i=0;i<w.length;i++){if(!(w[i]==='mil'||w[i]==='e'||Object.prototype.hasOwnProperty.call(UNI,w[i])))return NaN}
+    return findValor(s);
+  }
+  function calcular(o){
+    var t=norm(o);if(t.length!==String(o).length)t=norm(o);
+    var money=/\br\$|\breais\b|\breal\b/.test(t);
+    t=t.replace(/r\$/g,' ').replace(/[?!=]+/g,' ').replace(/\s+/g,' ').trim();
+    var mode='',sum=false;
+    var lead=/^(?:(?:me\s+)?(?:diz|fala|fale|diga)\s+)?(?:quanto\s+(?:e|da|fica|vale|custa|sao|seria)|qual\s+(?:e\s+)?(?:o\s+)?resultado\s+(?:de|da)|resultado\s+(?:de|da)|(calcul[ae]r?|calculadora|conta|some|soma|somar|dividir|divide|multiplicar|multiplica)\b)\s*/.exec(t);
+    if(lead){
+      var v=lead[1]||'';
+      if(/^(some|soma|somar)/.test(v))sum=true;
+      if(/^divid/.test(v))mode='/';
+      if(/^multipl/.test(v))mode='*';
+      t=t.slice(lead[0].length);
+    }
+    t=t.replace(/\s+(?:da quanto|fica quanto|e quanto|quanto da|da)\s*$/,'');
+    t=t.replace(/(dividid[oa] em \d+)\s+(?:vezes|parcelas|x)\b/,'$1');
+    t=t.replace(/%\s*de\b/g,' @of ').replace(/por cento de\b/g,' @of ').replace(/por cento|%/g,' @lit ');
+    t=t.replace(/\b(?:multiplicado por|multiplicada por|vezes|veses)\b/g,' * ')
+       .replace(/\b(?:dividido por|dividida por|dividido em|dividida em|dividido|sobre)\b/g,' / ')
+       .replace(/\b(?:somado com|somado a|mais)\b/g,' + ')
+       .replace(/\b(?:subtraido de|tirando|menos)\b/g,' - ');
+    if(sum)t=t.replace(/\bcom\b/g,' + ').replace(/(\d)\s+e\s+(\d)/g,'$1 + $2');
+    if(mode)t=t.replace(/\b(?:por|em|entre)\b/,' '+mode+' ');
+    t=t.replace(/×/g,' * ').replace(/÷/g,' / ').replace(/(\d)\s*x\s*(?=\d)/g,'$1 * ')
+       .replace(/([+*\/])/g,' $1 ').replace(/(\d)\s*-\s*(?=\d)/g,'$1 - ').replace(/\s+-\s+/g,' - ');
+    var tk=t.split(/\s+/).filter(Boolean),items=[],cur=[];
+    function flush(){if(!cur.length)return true;var n=numSeg(cur.join(' '));cur=[];if(!isFinite(n))return false;items.push({n:n});return true}
+    for(var i=0;i<tk.length;i++){
+      var k=tk[i];
+      if(k==='+'||k==='-'||k==='*'||k==='/'||k==='@of'){if(!flush())return null;items.push({op:k})}
+      else if(k==='@lit'){if(!flush())return null;var last=items[items.length-1];if(!last||last.n===undefined||last.pct)return null;last.pct=true}
+      else cur.push(k);
+    }
+    if(!flush())return null;
+    if(items.length<3||items.length%2===0)return null;
+    for(var j=0;j<items.length;j++){if((j%2===0)!==(items[j].n!==undefined))return null}
+    var shown=items.map(function(x){return x.n!==undefined?fmN(x.n)+(x.pct?'%':''):({'*':'×','/':'÷','@of':'% de','+':'+','-':'−'})[x.op]}).join(' ');
+    var a=[];
+    for(j=0;j<items.length;j++){
+      var it=items[j];
+      if(it.op==='@of'){var l=a.pop(),r=items[++j];if(l.pct||r.pct)return null;a.push({n:l.n/100*r.n})}
+      else a.push(it);
+    }
+    var b=[];
+    for(j=0;j<a.length;j++){
+      var q=a[j];
+      if(q.op==='*'||q.op==='/'){var p=b.pop(),nx=a[++j];if(p.pct||nx.pct)return null;
+        if(q.op==='/'&&nx.n===0)return 'Não dá para dividir por zero.';
+        b.push({n:q.op==='*'?p.n*nx.n:p.n/nx.n})}
+      else b.push(q);
+    }
+    var tot=b[0].n;if(b[0].pct)return null;
+    for(j=1;j<b.length;j+=2){
+      var v2=b[j+1].pct?tot*b[j+1].n/100:b[j+1].n;
+      tot=b[j].op==='+'?tot+v2:tot-v2;
+    }
+    var res=money?fm(tot):fmN(tot);
+    return shown+' = '+res;
+  }
   function processar(txt){
+    var cw=calcular(txt);if(cw){toast(cw,false,15000);return}
     var prev='',res=[],outros=[],nao=[],chain=Promise.resolve();
     dividir(txt).forEach(function(sg){chain=chain.then(function(){
+      var cc=calcular(sg);if(cc){outros.push(cc);return}
       var r=interpretar(sg);
       if(r&&r.k==='gasto'&&prev==='ganho'&&!temVerbo(norm(sg)))r={k:'ganho',valor:r.valor,desc:r.desc};
       if(!r||r.k==='semvalor'){nao.push(sg);return}
