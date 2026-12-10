@@ -736,8 +736,8 @@ button:disabled{opacity:.4;cursor:default}
 
 
     if(t.length===o.length){
-      var W='(?:'+Object.keys(UNI).join('|')+'|mil)',WS=W+'(?:\\s+(?:e\\s+)?'+W+')*',NU='(?:\\d[\\d.,]*(?:\\s+mil)?|'+WS+')',
-          OP='(?:\\s*[+*x×÷\\/-]\\s*|\\s+(?:mais|menos|vezes|dividido por|dividido em|multiplicado por|por cento de)\\s+|\\s*%\\s*de\\s+)';
+      var W='(?:'+Object.keys(UNI).join('|')+'|mil)',WS=W+'(?:\\s+(?:e\\s+)?'+W+')*',NU='(?:r\\$\\s*)?(?:\\d[\\d.,]*(?:\\s+mil)?|'+WS+')(?:\\s+(?:reais|real))?',
+          OP='(?:\\s*[+*x×÷\\/-]\\s*|\\s+(?:e mais|somado com|somado a|mais|menos|vezes|dividido por|dividido em|multiplicado por|por cento de)\\s+|\\s*%\\s*de\\s+)';
       var em=new RegExp('\\b'+NU+'(?:'+OP+NU+')+(?![\\d,])','').exec(t);
       if(em){
         var cr=calcular(o.slice(em.index,em.index+em[0].length));
@@ -836,7 +836,7 @@ button:disabled{opacity:.4;cursor:default}
     t=t.replace(/%\s*de\b/g,' @of ').replace(/por cento de\b/g,' @of ').replace(/por cento|%/g,' @lit ');
     t=t.replace(/\b(?:multiplicado por|multiplicada por|vezes|veses)\b/g,' * ')
        .replace(/\b(?:dividido por|dividida por|dividido em|dividida em|dividido|sobre)\b/g,' / ')
-       .replace(/\b(?:somado com|somado a|mais)\b/g,' + ')
+       .replace(/\b(?:somado com|somado a|e mais|mais)\b/g,' + ')
        .replace(/\b(?:subtraido de|tirando|menos)\b/g,' - ');
     if(sum)t=t.replace(/\bcom\b/g,' + ').replace(/(\d)\s+e\s+(\d)/g,'$1 + $2');
     if(mode)t=t.replace(/\b(?:por|em|entre)\b/,' '+mode+' ');
