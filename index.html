@@ -733,6 +733,20 @@ button:disabled{opacity:.4;cursor:default}
       }
       if(dsegs.length){var dout='',dlast=0;dsegs.forEach(function(g){dout+=o.slice(dlast,g.s)+' '+(Math.round(g.v*100)/100)+' ';dlast=g.e});cash=true;o=(dout+o.slice(dlast)).replace(/\s+/g,' ').trim();t=norm(o)}
     }
+
+
+    if(t.length===o.length){
+      var W='(?:'+Object.keys(UNI).join('|')+'|mil)',WS=W+'(?:\\s+(?:e\\s+)?'+W+')*',NU='(?:\\d[\\d.,]*(?:\\s+mil)?|'+WS+')',
+          OP='(?:\\s*[+*x×÷\\/-]\\s*|\\s+(?:mais|menos|vezes|dividido por|dividido em|multiplicado por|por cento de)\\s+|\\s*%\\s*de\\s+)';
+      var em=new RegExp('\\b'+NU+'(?:'+OP+NU+')+(?![\\d,])','').exec(t);
+      if(em){
+        var cr=calcular(o.slice(em.index,em.index+em[0].length));
+        if(cr&&isFinite(calcNum)&&calcNum>0){
+          o=o.slice(0,em.index)+' '+(Math.round(calcNum*100)/100)+' '+o.slice(em.index+em[0].length);o=o.replace(/\s+/g,' ').trim();t=norm(o);
+          calcInfo+=(calcInfo?'; ':'')+cr;
+        }
+      }
+    }
     if(/\b(desfaz|desfazer|desfaca|apaga o ultimo|apagar o ultimo|cancela o ultimo|cancelar o ultimo)\b/.test(t))return {k:'desfazer'};
     if((/\b(quanto|qual)\b/.test(t)&&/\b(posso|tenho|devo|devendo|gastar|saldo|falta|receber)\b/.test(t))||/\bresumo\b/.test(t))return {k:'consulta'};
     if(/\b(lembrete|lembrar|lembra|lembre|agendar|agenda|compromisso|marcar)\b/.test(t)){
@@ -802,7 +816,9 @@ button:disabled{opacity:.4;cursor:default}
     for(var i=0;i<w.length;i++){if(!(w[i]==='mil'||w[i]==='e'||Object.prototype.hasOwnProperty.call(UNI,w[i])))return NaN}
     return findValor(s);
   }
+  var calcNum=NaN;
   function calcular(o){
+    calcNum=NaN;
     var t=norm(o);if(t.length!==String(o).length)t=norm(o);
     var money=/\br\$|\breais\b|\breal\b/.test(t);
     t=t.replace(/r\$/g,' ').replace(/[?!=]+/g,' ').replace(/\s+/g,' ').trim();
@@ -858,11 +874,11 @@ button:disabled{opacity:.4;cursor:default}
       tot=b[j].op==='+'?tot+v2:tot-v2;
     }
     var res=money?fm(tot):fmN(tot);
-    return shown+' = '+res;
+    calcNum=tot;return shown+' = '+res;
   }
 
   /* ---------- mini Claude (IA) ---------- */
-  var IA_URL='https://controle-gastos-ia-mzat.onrender.com',iaOff=false,notaIA='';
+  var IA_URL='',iaOff=false,notaIA='',calcInfo='';
   var CATS_IA=['Aluguel','Lanches','Cartão 1','Cartão 2','Cartão 3','Cartão 4','Cartão 5','Gasto com casa','Gastos comigo'];
   var DIAS_IA=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
   var CAMPOS_IA={lanc:['valor','desc','cat','data','tipo'],esp:['v','desc','data'],viagem:['nome','v','data'],dev:['nome','valor','venc','pago'],divida:['nome','valor','venc','pago'],agenda:['titulo','data','hora'],troca:['nome','valor','tipo','data']};
@@ -1016,6 +1032,7 @@ button:disabled{opacity:.4;cursor:default}
       t+=outros.join(' ');
       if(nao.length)t+=' Não entendi: “'+nao.join('”, “')+'”. Tente: “gastei 30 no lanche”.';
       var n0=notaIA?notaIA+' ':'';notaIA='';
+      if(calcInfo){n0=n0+'Conta: '+calcInfo+'. ';calcInfo=''}
       toast(n0+(t.trim()||'Não entendi. Tente: “gastei 30 no lanche”.'),res.length>0,12000);
     });
   }
