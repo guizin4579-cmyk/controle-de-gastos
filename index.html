@@ -148,9 +148,61 @@ button:disabled{opacity:.4;cursor:default}
 .vtoast{position:fixed;left:max(16px,env(safe-area-inset-left,0px));right:max(84px,env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));max-width:560px;background:var(--ink);color:var(--card);border-radius:18px;padding:12px 16px;z-index:8;display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:15px;line-height:1.35}
 .vtoast button{flex:none;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;font-size:14px;font-weight:400}
 @media (max-width:899px){.mic{bottom:calc(84px + env(safe-area-inset-bottom,0px))}.vtoast{bottom:calc(152px + env(safe-area-inset-bottom,0px));right:max(16px,env(safe-area-inset-right,0px))}}
+
+/* Conta e login */
+body.locked>*:not(.auth):not(.imp):not(script){display:none!important}
+.auth{position:fixed;inset:0;z-index:1000;overflow:auto;background:var(--bg);display:flex;align-items:flex-start;justify-content:center;padding-block:max(32px,env(safe-area-inset-top,0px)) max(32px,env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.auth[hidden]{display:none!important}
+.auth-box{width:100%;max-width:420px;margin-top:6vh;background:var(--card);border-radius:24px;padding:32px 28px;display:flex;flex-direction:column;gap:18px}
+.auth-box h1{font-size:40px}
+.auth-sub{font-size:15px;color:var(--mute);margin-top:-8px}
+.au-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--soft);border-radius:999px;padding:4px}
+.au-tabs button{min-height:40px;border:0;border-radius:999px;background:transparent;font-size:15px;font-weight:400}
+.au-tabs button[aria-pressed="true"]{background:var(--ink);color:var(--card)}
+.auth form{display:flex;flex-direction:column;gap:14px}
+.au-link{align-self:flex-start;background:none;border:0;padding:6px 0;font-size:14px;text-decoration:underline;color:var(--mute)}
+.au-off{display:flex;flex-direction:column;gap:10px}
+.au-off[hidden]{display:none!important}
+.au-note{font-size:13px;color:var(--mute)}
+.imp{position:fixed;inset:0;z-index:1100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.imp[hidden]{display:none!important}
+.imp-box{width:100%;max-width:400px;background:var(--card);border-radius:24px;padding:28px;display:flex;flex-direction:column;gap:14px}
+.imp-box h2{font-size:22px}
 </style>
 </head>
 <body>
+<div class="auth" id="auth">
+  <div class="auth-box">
+    <div><h1>Gastos</h1></div>
+    <div class="auth-sub" id="auSub">Entre para ver seus dados em qualquer aparelho.</div>
+    <div class="au-tabs" role="group" aria-label="Acesso">
+      <button type="button" id="auTabIn" aria-pressed="true">Entrar</button>
+      <button type="button" id="auTabUp" aria-pressed="false">Criar conta</button>
+    </div>
+    <form id="auForm" novalidate>
+      <div><label for="auEmail">E-mail</label><input id="auEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      <div><label for="auPass">Senha</label><input id="auPass" type="password" autocomplete="current-password"></div>
+      <div id="auP2Box" hidden><label for="auPass2">Repita a senha</label><input id="auPass2" type="password" autocomplete="new-password"></div>
+      <button class="pill" type="submit" id="auGo">Entrar</button>
+      <div class="msg" id="auMsg" aria-live="polite"></div>
+    </form>
+    <button type="button" class="au-link" id="auForgot">Esqueci a senha</button>
+    <div class="au-note" id="auNote">Cada conta vê só os próprios dados. Depois do primeiro acesso você continua conectado neste aparelho.</div>
+    <div class="au-off" id="auOff" hidden>
+      <button type="button" class="pill" id="auRetry">Tentar de novo</button>
+      <button type="button" class="pill ghost" id="auLocal">Abrir sem conta (dados só deste aparelho)</button>
+    </div>
+  </div>
+</div>
+<div class="imp" id="imp" hidden>
+  <div class="imp-box" role="dialog" aria-modal="true" aria-labelledby="impT">
+    <h2 id="impT">Dados deste aparelho</h2>
+    <div class="hint" id="impTxt"></div>
+    <button type="button" class="pill" id="impYes">Enviar para minha conta</button>
+    <button type="button" class="pill ghost" id="impNo">Agora não</button>
+    <div class="msg" id="impMsg" aria-live="polite"></div>
+  </div>
+</div>
 <div class="wrap">
   <header>
     <div>
@@ -318,7 +370,11 @@ button:disabled{opacity:.4;cursor:default}
       </form>
     </section>
     <section class="card c12" data-tab="din">
-      <div><h2>Backup dos dados</h2><div class="hint">Os dados ficam só neste aparelho. Baixe um backup de vez em quando. Para levar os dados a outro aparelho, restaure o backup lá (isso substitui o que estiver lá).</div></div>
+      <div><h2>Minha conta</h2><div class="hint">Conectado como <b id="acEmail"></b>. Seus dados ficam salvos na conta e aparecem em todos os aparelhos em que você entrar.</div></div>
+      <div><button type="button" class="pill ghost" id="acOut">Sair da conta</button></div>
+    </section>
+    <section class="card c12" data-tab="din">
+      <div><h2>Backup dos dados</h2><div class="hint">Uma cópia extra dos seus dados, para guardar no aparelho. Restaurar um backup substitui o que está na conta.</div></div>
       <div class="two"><button type="button" class="pill ghost" id="bkSave">Baixar backup</button><button type="button" class="pill ghost" id="bkLoad">Restaurar backup</button></div>
       <input type="file" id="bkFile" accept="application/json,.json" hidden>
       <div class="msg" id="bkMsg" aria-live="polite"></div>
@@ -359,15 +415,20 @@ button:disabled{opacity:.4;cursor:default}
 
   var S={lanc:[],esp:[],viagem:[],dev:[],troca:[],agenda:[],divida:[],orc:0,month:today().slice(0,7),tipo:'gasto',resumo:false};
 
-  /* ---------- armazenamento (neste aparelho) ---------- */
+  var db=null, mem={}, userRef=null;
+
+  /* ---------- armazenamento ---------- */
   function add(col,data){
     data.ts=Date.now();
+    if(db) return db.collection(col).add(data).then(function(r){return r.id});
     data.id='m'+data.ts+Math.random().toString(36).slice(2,6); S[col].push(data); window.__save(); render(); return Promise.resolve(data.id);
   }
   function del(col,id){
+    if(db) return db.doc(col+'/'+id).delete();
     S[col]=S[col].filter(function(x){return x.id!==id}); window.__save(); render(); return Promise.resolve();
   }
   function upd(col,id,data){
+    if(db) return db.doc(col+'/'+id).update(data);
     S[col].forEach(function(x){if(x.id===id)Object.keys(data).forEach(function(k){x[k]=data[k]})}); window.__save(); render(); return Promise.resolve();
   }
   function fail(el){return function(){if(el){el.textContent='Não consegui salvar. Tente de novo.';el.className='msg err'}}}
@@ -1146,6 +1207,7 @@ button:disabled{opacity:.4;cursor:default}
     try{var d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){COLS.forEach(function(c){if(Array.isArray(d[c]))S[c]=d[c]});S.orc=Number(d.orc)||0}}catch(e){}
   }
   window.__save=function(){
+    if(db){if(userRef)userRef.set({orc:S.orc},{merge:true}).catch(syncErr);return}
     try{var d={orc:S.orc};COLS.forEach(function(c){d[c]=S[c]});localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}
   };
   function msgBk(t,err){say('bkMsg',t,err)}
@@ -1159,11 +1221,150 @@ button:disabled{opacity:.4;cursor:default}
     var f=this.files&&this.files[0];this.value='';if(!f)return;
     var r=new FileReader();r.onload=function(){
       try{var d=JSON.parse(r.result);if(!d||d.app!=='controle-de-gastos')throw 0;
-        COLS.forEach(function(c){S[c]=Array.isArray(d[c])?d[c]:[]});S.orc=Number(d.orc)||0;window.__save();render();msgBk('Backup restaurado.')}
+        restaurar(d)}
       catch(e){msgBk('Esse arquivo não é um backup deste site.',true)}
     };r.readAsText(f);
   };
-  load();document.body.setAttribute('data-view','inicio');setTipo('gasto');render();
+  /* ---------- conta e sincronização (Firebase) ---------- */
+  var FB_CFG={"apiKey":"AIzaSyDImqu4e8vkWxf1L8nIV7pRL4iZ9T_V9WM","authDomain":"controle-de-gastos-7a108.firebaseapp.com","projectId":"controle-de-gastos-7a108","storageBucket":"controle-de-gastos-7a108.firebasestorage.app","messagingSenderId":"225389508188","appId":"1:225389508188:web:4cf7f8efefe4da1b795899"}, FB_VER='10.14.1', fbAuth=null, fbStore=null, uid=null, unsubs=[], rT=0, modoUp=false, ocupado=false;
+  function clean(o){return JSON.parse(JSON.stringify(o))}
+  function syncErr(e){
+    var c=e&&e.code;
+    toast(c==='permission-denied'?'Sem permissão para salvar. Saia e entre de novo.':'Não consegui sincronizar agora. Vou tentar de novo quando a conexão voltar.');
+  }
+  function renderSoon(){clearTimeout(rT);rT=setTimeout(render,30)}
+  function auMsg(t,err){say('auMsg',t||'',err)}
+  function authShow(on){$('auth').hidden=!on;document.body.classList.toggle('locked',on)}
+  function resetData(){COLS.forEach(function(c){S[c]=[]});S.orc=0}
+  function erroAuth(e){
+    var c=e&&e.code;
+    if(c==='auth/invalid-email')return 'E-mail inválido.';
+    if(c==='auth/user-not-found'||c==='auth/wrong-password'||c==='auth/invalid-credential'||c==='auth/invalid-login-credentials')return 'E-mail ou senha incorretos.';
+    if(c==='auth/email-already-in-use')return 'Esse e-mail já tem conta. Toque em Entrar.';
+    if(c==='auth/weak-password')return 'A senha precisa ter pelo menos 6 caracteres.';
+    if(c==='auth/too-many-requests')return 'Muitas tentativas. Espere um pouco e tente de novo.';
+    if(c==='auth/network-request-failed')return 'Sem conexão. Tente de novo.';
+    if(c==='auth/operation-not-allowed')return 'O login por e-mail não está ativo neste projeto.';
+    return 'Não deu certo. Tente de novo.';
+  }
+  function setModo(up){
+    modoUp=up;
+    $('auTabIn').setAttribute('aria-pressed',String(!up));$('auTabUp').setAttribute('aria-pressed',String(up));
+    $('auP2Box').hidden=!up;$('auGo').textContent=up?'Criar conta':'Entrar';
+    $('auPass').setAttribute('autocomplete',up?'new-password':'current-password');
+    $('auForgot').hidden=up;auMsg('');
+  }
+  function loadScript(u){return new Promise(function(ok,no){var s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=function(){no(new Error('script'))};document.head.appendChild(s)})}
+  function offlineChoice(){
+    $('auForm').hidden=true;$('auForgot').hidden=true;$('auNote').hidden=true;$('auOff').hidden=false;
+    document.querySelector('.au-tabs').hidden=true;
+    $('auSub').textContent='Não consegui falar com o serviço de login. Veja a conexão com a internet.';
+  }
+  function startAuth(){
+    authShow(true);
+    var b='https://www.gstatic.com/firebasejs/'+FB_VER+'/';
+    loadScript(b+'firebase-app-compat.js').then(function(){return loadScript(b+'firebase-auth-compat.js')}).then(function(){return loadScript(b+'firebase-firestore-compat.js')}).then(initFb).catch(offlineChoice);
+  }
+  function initFb(){
+    firebase.initializeApp(FB_CFG);
+    fbAuth=firebase.auth();fbStore=firebase.firestore();
+    try{var pe=fbStore.enablePersistence({synchronizeTabs:true});if(pe&&pe.catch)pe.catch(function(){})}catch(e){}
+    fbAuth.onAuthStateChanged(function(u){if(u)entrou(u);else saiu()});
+  }
+  function entrou(u){
+    if(uid===u.uid&&db)return;
+    unsubs.forEach(function(f){try{f()}catch(e){}});unsubs=[];
+    uid=u.uid;resetData();
+    var base=fbStore.collection('users').doc(uid);userRef=base;
+    db={
+      collection:function(col){return{add:function(data){var ref=base.collection(col).doc();ref.set(clean(data)).catch(syncErr);return Promise.resolve({id:ref.id})}}},
+      doc:function(path){var p=path.split('/'),ref=base.collection(p[0]).doc(p[1]);return{
+        delete:function(){ref.delete().catch(syncErr);return Promise.resolve()},
+        update:function(d){ref.update(clean(d)).catch(syncErr);return Promise.resolve()}}}
+    };
+    COLS.forEach(function(c){
+      unsubs.push(base.collection(c).onSnapshot(function(snap){
+        S[c]=snap.docs.map(function(d){var x=d.data();x.id=d.id;return x}).sort(function(a,b){return (a.ts||0)-(b.ts||0)});
+        renderSoon();
+      },syncErr));
+    });
+    unsubs.push(base.onSnapshot(function(s){var d=s.exists?s.data():{};S.orc=Number(d&&d.orc)||0;renderSoon()},syncErr));
+    $('acEmail').textContent=u.email||'';
+    $('auPass').value='';$('auPass2').value='';auMsg('');ocupado=false;$('auGo').disabled=false;
+    authShow(false);render();
+    ofertaLocal();
+  }
+  function saiu(){
+    unsubs.forEach(function(f){try{f()}catch(e){}});unsubs=[];
+    uid=null;db=null;userRef=null;resetData();
+    $('imp').hidden=true;$('acEmail').textContent='';
+    ['lV','lD','lDt','vN','vV','dN','dV','dDt','tN','tV'].forEach(function(i){var e=$(i);if(e)e.value=''});
+    S.month=today().slice(0,7);setModo(false);$('auEmail').value='';
+    render();authShow(true);
+  }
+  function commit(ops){
+    var p=Promise.resolve();
+    for(var i=0;i<ops.length;i+=400){(function(ch){p=p.then(function(){
+      var b=fbStore.batch();
+      ch.forEach(function(o){if(o.t==='d')b.delete(o.ref);else if(o.t==='s')b.set(o.ref,o.data);else b.set(o.ref,o.data,{merge:true})});
+      return b.commit();
+    })})(ops.slice(i,i+400))}
+    return p;
+  }
+  function opsDe(d,limpar){
+    var ops=[],novos={};
+    COLS.forEach(function(c){
+      var arr=Array.isArray(d[c])?d[c]:[];
+      novos[c]=arr.map(function(x){var y=clean(x||{});var id=String(y.id||('r'+Date.now().toString(36)+Math.random().toString(36).slice(2,8))).replace(/\//g,'_');delete y.id;return{id:id,data:y}});
+      if(limpar){var keep={};novos[c].forEach(function(n){keep[n.id]=1});S[c].forEach(function(x){if(!keep[x.id])ops.push({t:'d',ref:userRef.collection(c).doc(x.id)})})}
+      novos[c].forEach(function(n){ops.push({t:'s',ref:userRef.collection(c).doc(n.id),data:n.data})});
+    });
+    return ops;
+  }
+  function restaurar(d){
+    if(!db||!fbStore){
+      COLS.forEach(function(c){S[c]=Array.isArray(d[c])?d[c]:[]});S.orc=Number(d.orc)||0;window.__save();render();msgBk('Backup restaurado.');return;
+    }
+    msgBk('Restaurando…');
+    var ops=opsDe(d,true);ops.push({t:'m',ref:userRef,data:{orc:Number(d.orc)||0}});
+    commit(ops).then(function(){msgBk('Backup restaurado.')},function(){msgBk('Não consegui restaurar agora. Tente de novo.',true)});
+  }
+  function dadosLocais(){
+    try{var d=JSON.parse(localStorage.getItem(KEY)||'null');if(!d)return null;var n=0;COLS.forEach(function(c){if(Array.isArray(d[c]))n+=d[c].length});return n>0?{d:d,n:n}:null}catch(e){return null}
+  }
+  function ofertaLocal(){
+    var l=dadosLocais();if(!l)return;
+    $('impTxt').textContent='Encontrei '+l.n+' registro'+(l.n===1?'':'s')+' salvo'+(l.n===1?'':'s')+' só neste aparelho, de antes do login. Quer enviar para a sua conta? Se enviar, eles passam a aparecer em todos os seus aparelhos.';
+    $('impMsg').textContent='';$('impYes').disabled=false;$('imp').hidden=false;
+  }
+  $('impNo').onclick=function(){$('imp').hidden=true};
+  $('impYes').onclick=function(){
+    var l=dadosLocais();if(!l||!db){$('imp').hidden=true;return}
+    $('impYes').disabled=true;say('impMsg','Enviando…');
+    var ops=opsDe(l.d,false);if(!S.orc&&Number(l.d.orc)>0)ops.push({t:'m',ref:userRef,data:{orc:Number(l.d.orc)}});
+    commit(ops).then(function(){try{localStorage.removeItem(KEY)}catch(e){}$('imp').hidden=true;toast('Enviei '+l.n+' registro'+(l.n===1?'':'s')+' para a sua conta.')},function(){$('impYes').disabled=false;say('impMsg','Não consegui enviar agora. Tente de novo.',1)});
+  };
+  $('auTabIn').onclick=function(){setModo(false)};
+  $('auTabUp').onclick=function(){setModo(true)};
+  $('auForm').onsubmit=function(e){
+    e.preventDefault();if(ocupado||!fbAuth)return;
+    var em=$('auEmail').value.trim(),pw=$('auPass').value;
+    if(!em||!pw){auMsg('Digite o e-mail e a senha.',1);return}
+    if(modoUp&&pw!==$('auPass2').value){auMsg('As senhas não são iguais.',1);return}
+    ocupado=true;$('auGo').disabled=true;auMsg(modoUp?'Criando conta…':'Entrando…');
+    (modoUp?fbAuth.createUserWithEmailAndPassword(em,pw):fbAuth.signInWithEmailAndPassword(em,pw)).then(function(){},function(err){
+      ocupado=false;$('auGo').disabled=false;auMsg(erroAuth(err),1);
+    });
+  };
+  $('auForgot').onclick=function(){
+    var em=$('auEmail').value.trim();if(!em){auMsg('Digite seu e-mail e toque de novo em "Esqueci a senha".',1);return}
+    if(!fbAuth)return;
+    fbAuth.sendPasswordResetEmail(em).then(function(){auMsg('Se esse e-mail tiver conta, enviei um link para criar uma senha nova. Veja também o spam.')},function(err){auMsg(erroAuth(err),1)});
+  };
+  $('acOut').onclick=function(){if(fbAuth)fbAuth.signOut()};
+  $('auRetry').onclick=function(){location.reload()};
+  $('auLocal').onclick=function(){load();authShow(false);$('acEmail').textContent='sem conta (dados só deste aparelho)';render()};
+  document.body.setAttribute('data-view','inicio');setTipo('gasto');render();startAuth();
   setInterval(renderTop,60000);
 })();
 </script>
